@@ -19,10 +19,9 @@ WebServer server(80);
 static bool      g_haveOp = false;
 static IPAddress g_opIp;
 
-// 门户开启后：带 Cookie 的请求（本机操作台）照常进 UI，其余一律进认证页
 static bool isOperator() {
   if (!Portal::active()) return true;
-  if (server.hasArg("k") && server.arg("k") == AP_PASS) return true;   // 救命通道
+  if (server.hasArg("k") && server.arg("k") == AP_PASS) return true;
   String ck = server.header("Cookie");
   if (ck.indexOf("s3op=1") >= 0) return true;
   if (g_haveOp && server.client().remoteIP() == g_opIp) return true;
@@ -32,9 +31,9 @@ static bool isOperator() {
 static String okJson() { return "{\"ok\":true}"; }
 static String errJson(const char* m) { return String("{\"ok\":false,\"err\":\"") + m + "\"}"; }
 
-// ---------------------------------------------------------------- 页面
+// ---------------------------------------------------------------- pages
 static void handleRoot() {
-  if (server.hasArg("k") && server.arg("k") == AP_PASS) {   // ?k=热点密码 可直接夺回控制台
+  if (server.hasArg("k") && server.arg("k") == AP_PASS) {
     g_haveOp = true;
     g_opIp = server.client().remoteIP();
   }
@@ -54,8 +53,6 @@ static void servePortal() {
 
 static void handleNotFound() {
   String uri = server.uri();
-
-  // 各平台连通性探测（iOS / Android / Windows）→ 直接给认证页，触发"登录网络"弹窗
   if (!isOperator()) {
     servePortal();
     return;
@@ -68,7 +65,7 @@ static void handleNotFound() {
   server.send(404, "application/json", errJson("not found"));
 }
 
-// ---------------------------------------------------------------- 状态
+// ---------------------------------------------------------------- status
 static void handleStatus() {
   String s = "{";
   s += "\"fw\":\"" FW_NAME "\",\"ver\":\"" FW_VERSION "\",";
@@ -80,7 +77,9 @@ static void handleStatus() {
   s += "\"portal\":" + String(Portal::active() ? 1 : 0) + ",";
 
   s += "\"deauth\":{\"run\":" + String(WifiTools::deauthRunning() ? 1 : 0) +
-       ",\"sent\":" + String(WifiTools::deauthSent()) + "},";
+       ",\"sent\":" + String(WifiTools::deauthSent()) +
+       ",\"all\":" + String(WifiTools::deauthAllRunning() ? 1 : 0) +
+       ",\"allsent\":" + String(WifiTools::deauthAllSent()) + "},";
   s += "\"beacon\":{\"run\":" + String(WifiTools::beaconRunning() ? 1 : 0) +
        ",\"sent\":" + String(WifiTools::beaconSent()) + "},";
   s += "\"sniff\":{\"run\":" + String(WifiTools::sniffRunning() ? 1 : 0) +
@@ -97,7 +96,7 @@ static void handleStatus() {
   server.send(200, "application/json", s);
 }
 
-// ---------------------------------------------------------------- Wi-Fi 扫描
+// ---------------------------------------------------------------- Wi-Fi scan
 static void handleScanStart() {
   WifiTools::scanStart();
   server.send(200, "application/json", okJson());
@@ -126,13 +125,24 @@ static void handleDeauth() {
   if (!dly) dly = 20;
 
   bool ok = WifiTools::deauthStart(bssid, ch, tgt, cnt, dly);
-  logAdd(String("Deauth ") + bssid + " ch" + String(ch) + (ok ? " 启动" : " 失败"));
+  logAdd(String("Deauth ") + bssid + " ch" + String(ch) + (ok ? " started" : " failed"));
   server.send(200, "application/json", ok ? okJson() : errJson("bssid/channel"));
 }
 
 static void handleDeauthStop() {
   WifiTools::deauthStop();
+  WifiTools::deauthAllStop();
   server.send(200, "application/json", okJson());
+}
+
+static void handleDeauthAll() {
+  uint32_t cnt = (uint32_t)server.arg("count").toInt();
+  uint16_t dly = (uint16_t)server.arg("delay").toInt();
+  if (!dly) dly = 20;
+
+  bool ok = WifiTools::deauthAllStart(cnt, dly);
+  logAdd(String("DeauthAll ") + (ok ? "started" : "failed (scan first?)"));
+  server.send(200, "application/json", ok ? okJson() : errJson("aps/delay"));
 }
 
 // ---------------------------------------------------------------- Beacon
@@ -151,7 +161,7 @@ static void handleBeacon() {
     }
   }
   bool ok = WifiTools::beaconStart(list, dly ? dly : 5);
-  logAdd("Beacon 洪水 " + String((int)list.size()) + " 个 SSID " + (ok ? "启动" : "失败"));
+  logAdd("Beacon flood " + String((int)list.size()) + " SSIDs " + (ok ? "started" : "failed"));
   server.send(200, "application/json", ok ? okJson() : errJson("ssids"));
 }
 
@@ -160,7 +170,7 @@ static void handleBeaconStop() {
   server.send(200, "application/json", okJson());
 }
 
-// ---------------------------------------------------------------- 抓包
+// ---------------------------------------------------------------- sniff
 static void handleSniffStart() {
   uint8_t ch = (uint8_t)server.arg("ch").toInt();
   bool ok = WifiTools::sniffStart(ch ? ch : 1);
@@ -195,7 +205,7 @@ static void handleBleSpamStart() {
   String set = server.arg("set");
   uint16_t adv = (uint16_t)server.arg("adv").toInt();
   uint16_t gap = (uint16_t)server.arg("gap").toInt();
-  if (!gap) gap = (uint16_t)server.arg("delay").toInt();   // 兼容旧参数
+  if (!gap) gap = (uint16_t)server.arg("delay").toInt();
   BleTools::spamStart(set, adv, gap);
   server.send(200, "application/json", okJson());
 }
@@ -205,7 +215,6 @@ static void handleBleSpamStop() {
   server.send(200, "application/json", okJson());
 }
 
-// 学包：把扫描到的第 i 台设备的原始广播存成模板并连发
 static void handleBleLearn() {
   int idx = server.arg("i").toInt();
   uint16_t adv = (uint16_t)server.arg("adv").toInt();
@@ -227,7 +236,7 @@ static void handleBleAdvStop() {
   server.send(200, "application/json", okJson());
 }
 
-// ---------------------------------------------------------------- 门户
+// ---------------------------------------------------------------- portal
 static void handlePortalStart() {
   String ssid = server.arg("ssid");
   if (!ssid.length()) ssid = AP_SSID;
@@ -262,7 +271,7 @@ static void handleLogin() {
   server.send(200, "text/html", Portal::successPage());
 }
 
-// ---------------------------------------------------------------- 文件
+// ---------------------------------------------------------------- files
 static void handleFsList() {
   File root = LittleFS.open("/");
   if (!root) { server.send(200, "application/json", "{\"files\":[]}"); return; }
@@ -343,7 +352,7 @@ static void handleBadusbStop() {
   server.send(200, "application/json", okJson());
 }
 
-// ---------------------------------------------------------------- 红外
+// ---------------------------------------------------------------- IR
 static void handleIrPresets() {
   String s = "[";
   for (int i = 0; i < IrTools::presetCount(); i++) {
@@ -369,7 +378,7 @@ static void handleIrNec() {
   server.send(200, "application/json", okJson());
 }
 
-// ---------------------------------------------------------------- 其它
+// ---------------------------------------------------------------- misc
 static void handleLog() {
   server.send(200, "application/json", "{\"log\":\"" + jsonEscape(logDump()) + "\"}");
 }
@@ -387,13 +396,13 @@ void setup() {
   Serial.printf("\n\n=== %s %s ===\n", FW_NAME, FW_VERSION);
 
   if (!LittleFS.begin(true)) {
-    Serial.println("LittleFS 挂载失败（分区表可能没有 spiffs 分区）");
+    Serial.println("LittleFS mount failed (no spiffs partition?)");
   }
 
-  BleTools::begin();                                       // 先起 BLE，减少内存碎片
-  WifiTools::begin(AP_SSID, AP_PASS, AP_CHANNEL);          // 再起 AP
-  IrTools::begin();                                        // 红外发射（GPIO4）
-  UsbTools::begin();                                       // BadUSB（按需初始化）
+  BleTools::begin();
+  WifiTools::begin(AP_SSID, AP_PASS, AP_CHANNEL);
+  IrTools::begin();
+  UsbTools::begin();
 
   server.on("/", HTTP_GET, handleRoot);
   server.on("/login", HTTP_POST, handleLogin);
@@ -404,6 +413,7 @@ void setup() {
   server.on("/api/scan/result", HTTP_GET, handleScanResult);
   server.on("/api/deauth", HTTP_GET, handleDeauth);
   server.on("/api/deauth/stop", HTTP_GET, handleDeauthStop);
+  server.on("/api/deauth/all", HTTP_GET, handleDeauthAll);
   server.on("/api/beacon", HTTP_GET, handleBeacon);
   server.on("/api/beacon/stop", HTTP_GET, handleBeaconStop);
   server.on("/api/sniff/start", HTTP_GET, handleSniffStart);
@@ -443,8 +453,8 @@ void setup() {
   server.onNotFound(handleNotFound);
   server.begin();
 
-  logAdd("系统就绪 http://" + WiFi.softAPIP().toString());
-  Serial.printf("AP: %s  PASS: %s\n打开 http://%s\n", AP_SSID, AP_PASS,
+  logAdd("System ready http://" + WiFi.softAPIP().toString());
+  Serial.printf("AP: %s  PASS: %s\nOpen http://%s\n", AP_SSID, AP_PASS,
                 WiFi.softAPIP().toString().c_str());
 }
 
