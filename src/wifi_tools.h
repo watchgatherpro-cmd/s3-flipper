@@ -15,25 +15,31 @@ namespace WifiTools {
 void begin(const char* ssid, const char* pass, uint8_t channel);
 void loop();
 
-// ---------- 扫描 ----------
+// ---------- Scan ----------
 void scanStart();
-int  scanState();                       // 0 空闲 / 1 进行中 / 2 完成 / 3 失败
+int  scanState();                       // 0 idle / 1 running / 2 done / 3 failed
 const std::vector<ApInfo>& scanResults();
 
-// ---------- Deauth（解除认证洪水） ----------
+// ---------- Deauth ----------
 bool deauthStart(const String& bssid, uint8_t channel, const String& targetMac,
                  uint32_t count, uint16_t delayMs);
 void deauthStop();
 bool deauthRunning();
 uint32_t deauthSent();
 
-// ---------- Beacon Flood（伪造热点洪水） ----------
+// ---------- Deauth All (cycle all APs from scan results) ----------
+bool deauthAllStart(uint32_t count, uint16_t delayMs);
+void deauthAllStop();
+bool deauthAllRunning();
+uint32_t deauthAllSent();
+
+// ---------- Beacon Flood ----------
 bool beaconStart(const std::vector<String>& ssids, uint16_t delayMs);
 void beaconStop();
 bool beaconRunning();
 uint32_t beaconSent();
 
-// ---------- 抓包（EAPOL / 4-way handshake -> pcap） ----------
+// ---------- Sniff (EAPOL / 4-way handshake -> pcap) ----------
 bool sniffStart(uint8_t channel);
 void sniffStop();
 bool sniffRunning();
