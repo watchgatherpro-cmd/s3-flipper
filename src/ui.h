@@ -174,11 +174,14 @@ Guest_Network</textarea>
     <div class="card">
       <h3><i></i>Advertisement Flood</h3>
       <div class="row" style="margin-top:9px">
+        <button class="dg" onclick="spamGo('all')">🌐 All Devices</button>
         <button class="dg" onclick="spamGo('apple-conn')">⚡ Earbuds (connectable)</button>
-        <button class="dg" onclick="spamGo('apple')">🎧 Earbuds (broadcast only)</button>
       </div>
       <div class="row" style="margin-top:8px">
+        <button class="dg" onclick="spamGo('apple')">🎧 Earbuds (broadcast only)</button>
         <button class="dg" onclick="spamGo('apple-action')">📺 TV / Action</button>
+      </div>
+      <div class="row" style="margin-top:8px">
         <button onclick="q('/api/ble/spam/stop');toast('Stopped')">Stop</button>
       </div>
       <p class="hint" id="sp_stat">Sent 0 packets</p>
@@ -186,6 +189,7 @@ Guest_Network</textarea>
       <div class="row">
         <div><label class="lb">Type</label>
           <select id="sp_set">
+            <option value="all">🌐 All Devices (Apple + Android + Samsung + Xiaomi + Windows)</option>
             <option value="apple-conn">Earbuds · Connectable</option>
             <option value="apple">Earbuds · Broadcast only</option>
             <option value="apple-action">TV / Action popup</option>
@@ -197,14 +201,14 @@ Guest_Network</textarea>
           </select></div>
       </div>
       <div class="row" style="margin-top:9px">
-        <div><label class="lb">Adv window ms</label><input id="sp_adv" type="number" value="80" min="20" max="400"></div>
+        <div><label class="lb">Adv window ms</label><input id="sp_adv" type="number" value="60" min="20" max="400"></div>
         <div><label class="lb">Gap ms</label><input id="sp_gap" type="number" value="20" min="3" max="500"></div>
       </div>
       <div class="row" style="margin-top:9px">
         <button class="dg" onclick="spamGo(val('sp_set'))">Start</button>
         <button onclick="q('/api/ble/spam/stop');toast('Stopped')">Stop</button>
       </div>
-      <p class="hint">"Connectable" uses ADV_IND; "broadcast only" uses NONCONN_IND. Try both.</p>
+      <p class="hint">"All Devices" cycles automatically between Apple, Google Fast Pair, Samsung, Xiaomi and Windows. Try 60/20 first.</p>
     </div>
     <div class="card">
       <h3><i></i>Custom Advertisement</h3>
