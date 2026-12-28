@@ -122,6 +122,7 @@ pre{background:#060a0e;border:1px solid #16232e;border-radius:12px;padding:11px;
       </div>
       <div class="row" style="margin-top:10px">
         <button class="dg" onclick="startDeauth()">Start</button>
+        <button class="dg" onclick="startDeauthAll()">🔥 Deauth All</button>
         <button onclick="q('/api/deauth/stop');toast('Stopped')">Stop</button>
       </div>
       <p class="hint" id="d_stat">Sent 0 frames</p>
@@ -337,6 +338,11 @@ function startDeauth(){
   q('/api/deauth?bssid='+b+'&ch='+val('d_ch')+'&target='+encodeURIComponent(val('d_mac'))+
     '&count='+val('d_cnt')+'&delay=20').then(function(r){toast(r.ok?'Deauth running':'Start failed')});
 }
+function startDeauthAll(){
+  q('/api/deauth/all?count='+val('d_cnt')+'&delay=20').then(function(r){
+    toast(r.ok?'Deauth All running':'Start failed (scan first)');
+  });
+}
 function startBeacon(){
   var ss=$('#b_ssids').value.split('\n').map(function(s){return s.trim()}).filter(Boolean).join('|');
   if(!ss){toast('Enter SSID first');return}
@@ -434,12 +440,15 @@ async function refresh(){
   var arr=[];
   arr.push(s.portal?'<span style="color:#59e3b0">● Portal running</span>':'○ Portal off');
   arr.push(s.deauth.run?'<span style="color:#ff8d97">● Deauth '+s.deauth.sent+' frames</span>':'○ Deauth stopped');
+  if(s.deauth.all){
+    arr.push('<span style="color:#ff8d97">● Deauth All '+s.deauth.allsent+' frames</span>');
+  }
   arr.push(s.beacon.run?'<span style="color:#ff8d97">● Beacon '+s.beacon.sent+'</span>':'○ Beacon stopped');
   arr.push(s.sniff.run?'<span style="color:#8dbdff">● Sniff ch'+s.sniff.ch+' '+s.sniff.pkt+' pkts / EAPOL '+s.sniff.eapol+'</span>':'○ Sniff stopped');
   arr.push(s.ble.spam?'<span style="color:#ff8d97">● BLE spam '+s.ble.sent+' pkts · '+s.ble.rate+'/s</span>':'○ BLE spam stopped');
   arr.push(s.ble.scan?'<span style="color:#8dbdff">● BLE scanning</span>':'○ BLE idle');
   $('#statelist').innerHTML=arr.join('<br>');
-  $('#d_stat').textContent='Sent '+s.deauth.sent+' frames';
+  $('#d_stat').textContent='Sent '+s.deauth.sent+' frames'+(s.deauth.all?' · DeauthAll '+s.deauth.allsent:'');
   $('#b_stat').textContent='Sent '+s.beacon.sent+' beacons';
   $('#s_stat').textContent=s.sniff.pkt+' pkts / EAPOL '+s.sniff.eapol;
   $('#sp_stat').textContent='Sent '+s.ble.sent+' pkts · '+s.ble.rate+' pkt/s';
