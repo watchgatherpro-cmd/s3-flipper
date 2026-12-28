@@ -3,7 +3,7 @@ name: build-firmware
 # 两种提交方式都能跑：
 #   A) 仓库根目录 = 项目根目录（platformio.ini 就在这里）
 #   B) 仓库根目录下放了 esp32s3-flipper/
-# 下面会自动判断。
+# 下面会自动判断
 
 on:
   push:
